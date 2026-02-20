@@ -51,6 +51,8 @@ def collect_renames(
     for file_path in sorted(directory.glob(glob_pattern)):
         if not file_path.is_file():
             continue
+        if file_path.name.startswith("."):
+            continue
         new_name = transform_filename(file_path.name)
         if new_name and new_name != file_path.name:
             renames.append((file_path, file_path.parent / new_name))

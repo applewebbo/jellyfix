@@ -68,6 +68,19 @@ def test_rename_not_a_directory(tmp_path: Path) -> None:
     assert "Not a directory" in result.output
 
 
+def test_rename_skips_hidden_files(tmp_path: Path) -> None:
+    (tmp_path / "._Show.1x01.mkv").touch()
+    (tmp_path / ".DS_Store").touch()
+    (tmp_path / "Show.1x01.mkv").touch()
+
+    result = runner.invoke(app, [str(tmp_path)])
+    assert result.exit_code == 0
+    # Only the real file is renamed, hidden files are untouched
+    assert (tmp_path / "Show.S01E01.mkv").exists()
+    assert (tmp_path / "._Show.1x01.mkv").exists()
+    assert (tmp_path / ".DS_Store").exists()
+
+
 def test_rename_recursive(tmp_path: Path) -> None:
     subdir = tmp_path / "Season 1"
     subdir.mkdir()
