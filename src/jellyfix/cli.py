@@ -11,7 +11,8 @@ from rich.table import Table
 from jellyfix.config import _CONFIG_FILE, get_api_key, set_api_key
 from jellyfix.movies import parse_movie_filename
 from jellyfix.patterns import apply_renames, collect_renames
-from jellyfix.tmdb import search_movie
+from jellyfix.tmdb import get_episode, search_movie, search_tv
+from jellyfix.tv import parse_tv_filename
 
 app = typer.Typer(
     name="jellyfix",
@@ -175,6 +176,149 @@ def movies(
             dst.name.encode("utf-8", errors="replace").decode("utf-8"),
         )
 
+    console.print(table)
+
+    if dry_run:
+        console.print(f"\n[dim]Dry run: {len(renames)} file(s) would be renamed.[/dim]")
+        return
+
+    apply_renames(renames)
+    console.print(f"\n[green]✓ Renamed {len(renames)} file(s).[/green]")
+
+
+@app.command()
+def tv(
+    directory: DirectoryArg,
+    dry_run: DryRunOpt = False,
+    recursive: RecursiveOpt = False,
+    language: Annotated[
+        str,
+        typer.Option("--language", "-l", help="TMDb language code (e.g. it-IT, en-US)"),
+    ] = "it-IT",
+    auto: Annotated[
+        bool,
+        typer.Option("--auto", help="Auto-select first TMDb result, skip prompts"),
+    ] = False,
+    show: Annotated[
+        str | None,
+        typer.Option("--show", help="Override show name used for TMDb search"),
+    ] = None,
+) -> None:
+    """Rename TV episode files adding TMDb episode titles."""
+    if not directory.exists():
+        err_console.print(f"[red]Error:[/red] Directory not found: {directory}")
+        raise typer.Exit(code=1)
+
+    if not directory.is_dir():
+        err_console.print(f"[red]Error:[/red] Not a directory: {directory}")
+        raise typer.Exit(code=1)
+
+    api_key = os.environ.get("TMDB_API_KEY") or get_api_key()
+    if not api_key:
+        console.print(
+            "[yellow]No API key — running in offline mode (pattern-only).[/yellow]"
+        )
+        renames = collect_renames(directory, recursive=recursive)
+        if not renames:
+            console.print("[green]Nothing to rename.[/green]")
+            return
+        table = Table(title="Files to rename")
+        table.add_column("Original", style="yellow")
+        table.add_column("New name", style="green")
+        for src, dst in renames:
+            table.add_row(src.name, dst.name)
+        console.print(table)
+        if dry_run:
+            console.print(
+                f"\n[dim]Dry run: {len(renames)} file(s) would be renamed.[/dim]"
+            )
+            return
+        apply_renames(renames)
+        console.print(f"\n[green]✓ Renamed {len(renames)} file(s).[/green]")
+        return
+
+    glob_pattern = "**/*" if recursive else "*"
+    files = [
+        f
+        for f in sorted(directory.glob(glob_pattern))
+        if f.is_file() and not f.name.startswith(".")
+    ]
+
+    renames: list[tuple[Path, Path]] = []
+    # Cache show selection: show_name -> show_id (or None if skipped)
+    show_cache: dict[str, int | None] = {}
+
+    for file_path in files:
+        parsed = parse_tv_filename(file_path.name)
+        if not parsed:
+            continue
+        show_name, season, episode = parsed
+        search_name = show or show_name
+
+        if search_name not in show_cache:
+            try:
+                results = search_tv(search_name, api_key, language=language)
+            except Exception as e:
+                err_console.print(
+                    f"[yellow]Warning:[/yellow] TMDb error for {file_path.name}: {e}"
+                )
+                show_cache[search_name] = None
+                continue
+
+            if not results:
+                err_console.print(f"[yellow]No results:[/yellow] {search_name}")
+                show_cache[search_name] = None
+                continue
+
+            if len(results) == 1 or auto:
+                show_cache[search_name] = results[0]["id"]
+            else:
+                console.print(f"\n[bold]Show: {search_name}[/bold]")
+                for i, r in enumerate(results[:5], 1):
+                    console.print(f"  {i}. {r['name']}")
+                raw = typer.prompt("Choose (1-5, 0 to skip)", default="1")
+                idx = int(raw)
+                if idx == 0:
+                    show_cache[search_name] = None
+                    continue
+                show_cache[search_name] = results[idx - 1]["id"]
+
+        show_id = show_cache[search_name]
+        if show_id is None:
+            continue
+
+        try:
+            episode_title = get_episode(show_id, season, episode, api_key, language)
+        except Exception as e:
+            err_console.print(
+                f"[yellow]Warning:[/yellow] TMDb error for {file_path.name}: {e}"
+            )
+            continue
+
+        if not episode_title:
+            err_console.print(f"[yellow]Episode not found:[/yellow] {file_path.name}")
+            continue
+
+        new_name = (
+            f"{show_name} S{season:02d}E{episode:02d}"
+            f" - {episode_title}{file_path.suffix}"
+        )
+        new_path = file_path.parent / new_name
+        if new_path != file_path:
+            renames.append((file_path, new_path))
+
+    if not renames:
+        console.print("[green]Nothing to rename.[/green]")
+        return
+
+    table = Table(title="Episodes to rename")
+    table.add_column("Original", style="yellow")
+    table.add_column("New name", style="green")
+    for src, dst in renames:
+        table.add_row(
+            src.name.encode("utf-8", errors="replace").decode("utf-8"),
+            dst.name.encode("utf-8", errors="replace").decode("utf-8"),
+        )
     console.print(table)
 
     if dry_run:

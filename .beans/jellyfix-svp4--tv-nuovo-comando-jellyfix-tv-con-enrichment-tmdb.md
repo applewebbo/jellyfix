@@ -1,10 +1,11 @@
 ---
 # jellyfix-svp4
 title: 'tv: nuovo comando jellyfix tv con enrichment TMDb'
-status: todo
+status: in-progress
 type: feature
+priority: normal
 created_at: 2026-02-20T10:39:56Z
-updated_at: 2026-02-20T10:39:56Z
+updated_at: 2026-02-20T18:20:57Z
 parent: jellyfix-3md4
 ---
 
@@ -48,3 +49,5 @@ Fallback senza API key → comportamento identico a `rename` (solo normalizzazio
 - [ ] `tests/test_tv.py` — test per `parse_tv_filename`
 - [ ] `tests/test_tmdb.py` — test per `search_tv` e `get_episode` (con pytest-httpx)
 - [ ] `tests/test_cli.py` — nuovi test per comando `tv`
+
+Codeberg issue: #10
