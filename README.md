@@ -133,6 +133,16 @@ jellyfix movies --auto --language en-US /media/movies
 
 When TMDb returns multiple candidates, `jellyfix movies` shows a numbered list and lets you pick. Use `--auto` to skip the prompt and always take the first result. Files with no TMDb match are skipped with a warning.
 
+#### Offline mode
+
+If no API key is configured (neither `TMDB_API_KEY` nor `jellyfix set-key`), the command runs in **offline mode**: it renames files using only filename parsing, without contacting TMDb.
+
+| Input filename                 | Output filename (offline)        |
+|--------------------------------|----------------------------------|
+| `Sully.2016.mp4`               | `Sully (2016).mp4`               |
+| `La.Grande.Scommessa.2015.mp4` | `La Grande Scommessa (2015).mp4` |
+| `Inception.mp4`                | `Inception.mp4` *(unchanged)*    |
+
 ---
 
 ## Notes

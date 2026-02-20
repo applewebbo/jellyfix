@@ -109,11 +109,33 @@ _TMDB_MULTI = {
 _TMDB_EMPTY = {"results": []}
 
 
-def test_movies_no_api_key(tmp_path: Path) -> None:
+def test_movies_no_api_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("jellyfix.cli.get_api_key", lambda: None)
     (tmp_path / "Sully.2016.mp4").touch()
     result = runner.invoke(app, ["movies", str(tmp_path)], env={"TMDB_API_KEY": ""})
-    assert result.exit_code == 1
-    assert "set-key" in result.output
+    assert result.exit_code == 0
+    assert "offline mode" in result.output
+    assert (tmp_path / "Sully (2016).mp4").exists()
+
+
+def test_movies_offline_with_year(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("jellyfix.cli.get_api_key", lambda: None)
+    (tmp_path / "La.Grande.Scommessa.2015.mp4").touch()
+    result = runner.invoke(app, ["movies", str(tmp_path)], env={"TMDB_API_KEY": ""})
+    assert result.exit_code == 0
+    assert (tmp_path / "La Grande Scommessa (2015).mp4").exists()
+
+
+def test_movies_offline_without_year(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("jellyfix.cli.get_api_key", lambda: None)
+    (tmp_path / "Inception.mp4").touch()
+    result = runner.invoke(app, ["movies", str(tmp_path)], env={"TMDB_API_KEY": ""})
+    assert result.exit_code == 0
+    assert (tmp_path / "Inception.mp4").exists()  # already correct, no rename needed
 
 
 def test_movies_directory_not_found(tmp_path: Path) -> None:

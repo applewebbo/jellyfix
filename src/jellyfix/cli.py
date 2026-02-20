@@ -100,12 +100,11 @@ def movies(
         raise typer.Exit(code=1)
 
     api_key = os.environ.get("TMDB_API_KEY") or get_api_key()
-    if not api_key:
-        err_console.print(
-            "[red]Error:[/red] TMDb API key not found. "
-            "Set TMDB_API_KEY env var or run: jellyfix set-key YOUR_KEY"
+    offline = not api_key
+    if offline:
+        console.print(
+            "[yellow]No API key — running in offline mode (filename-only).[/yellow]"
         )
-        raise typer.Exit(code=1)
 
     glob_pattern = "**/*" if recursive else "*"
     files = [
@@ -121,8 +120,19 @@ def movies(
         if not title:
             continue
 
+        if offline:
+            new_name = (
+                f"{title} ({year}){file_path.suffix}"
+                if year
+                else f"{title}{file_path.suffix}"
+            )
+            new_path = file_path.parent / new_name
+            if new_path != file_path:
+                renames.append((file_path, new_path))
+            continue
+
         try:
-            results = search_movie(title, api_key, year=year, language=language)
+            results = search_movie(title, api_key or "", year=year, language=language)
         except Exception as e:
             err_console.print(
                 f"[yellow]Warning:[/yellow] TMDb error for {file_path.name}: {e}"
