@@ -21,6 +21,16 @@ After installation the `jellyfix` command is available globally.
 
 ## Commands
 
+### `jellyfix set-key` — Save TMDb API key
+
+```bash
+jellyfix set-key YOUR_API_KEY
+```
+
+Stores the key in `~/.config/jellyfix/config`. Run this once after installation — no need to set environment variables.
+
+---
+
 ### `jellyfix rename` — TV episodes
 
 Renames TV episode files to the `SXXEYY` format required by Jellyfin.
@@ -68,11 +78,19 @@ Renames movie files using [TMDb](https://www.themoviedb.org/) metadata. Parses t
 
 #### Setup
 
-Register for a free TMDb API key at [themoviedb.org](https://www.themoviedb.org) → Settings → API, then export it in your shell:
+Register for a free TMDb API key at [themoviedb.org](https://www.themoviedb.org) → Settings → API, then save it once with:
+
+```bash
+jellyfix set-key your_api_key_here
+```
+
+The key is stored in `~/.config/jellyfix/config` and read automatically on every subsequent run. Alternatively, export it in your shell session:
 
 ```bash
 export TMDB_API_KEY=your_api_key_here
 ```
+
+The environment variable takes priority over the config file if both are set.
 
 #### Usage
 
