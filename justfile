@@ -12,17 +12,31 @@ default:
 ftest:
     uv run pytest -v
 
-# Run linter
+# Run linter and pre-commit hooks
 [group: 'dev']
 lint:
-    uv run ruff check src tests
-    uv run ruff format --check src tests
+    uv run ruff check --fix --unsafe-fixes .
+    uv run ruff format .
+    just _pre-commit run --all-files
+    @echo "\n✓ Lint completato"
+    @echo "⚠️  Se ci sono file modificati, devono essere ri-staged:"
+    @git status --short 2>/dev/null | head -10 || true
 
-# Fix lint issues
+# Lint and auto-stage all changes (use before commit)
 [group: 'dev']
-fix:
-    uv run ruff check --fix src tests
-    uv run ruff format src tests
+lint-stage:
+    just lint
+    @echo "\n📦 Auto-staging delle modifiche..."
+    git add -A
+    @echo "\n🔍 Eseguo pre-commit sui file staged..."
+    just _pre-commit run || true
+    @echo "\n📦 Re-staging dopo pre-commit fixes..."
+    git add -A
+    @echo "✓ File staged. Pronto per il commit"
+    @git status --short
+
+_pre-commit *args:
+    uvx prek {{ args }}
 
 # ============================================================================
 # Codeberg Releases
