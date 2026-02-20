@@ -2,7 +2,7 @@
 
 CLI tool to rename and reorganize media files for [Jellyfin](https://jellyfin.org/) compatibility.
 
-Jellyfin relies on specific naming conventions to identify TV episodes and download correct metadata. `jellyfix` scans a directory and renames files to match those conventions automatically.
+Jellyfin relies on specific naming conventions to identify TV episodes and movies and download correct metadata. `jellyfix` scans a directory and renames files to match those conventions automatically.
 
 ## Requirements
 
@@ -17,61 +17,110 @@ uv tool install git+https://codeberg.org/webbografico/jellyfix
 
 After installation the `jellyfix` command is available globally.
 
-## Usage
+---
+
+## Commands
+
+### `jellyfix rename` — TV episodes
+
+Renames TV episode files to the `SXXEYY` format required by Jellyfin.
 
 ```
-jellyfix [OPTIONS] DIRECTORY
+jellyfix rename [OPTIONS] DIRECTORY
 ```
 
-### Arguments
+| Option        | Short | Description                                          |
+|---------------|-------|------------------------------------------------------|
+| `--dry-run`   | `-n`  | Show what would be renamed, without applying changes |
+| `--recursive` | `-r`  | Recurse into subdirectories                          |
+| `--help`      |       | Show help and exit                                   |
 
-| Argument    | Description                              |
-|-------------|------------------------------------------|
-| `DIRECTORY` | Directory containing media files to rename |
-
-### Options
-
-| Option              | Short | Description                              |
-|---------------------|-------|------------------------------------------|
-| `--dry-run`         | `-n`  | Show what would be renamed, without applying changes |
-| `--recursive`       | `-r`  | Recurse into subdirectories              |
-| `--help`            |       | Show help and exit                       |
-
-## Examples
-
-### Preview changes without renaming
+#### Examples
 
 ```bash
-jellyfix --dry-run /media/tv/BreakingBad
+# Preview changes
+jellyfix rename --dry-run /media/tv/BreakingBad
+
+# Rename files
+jellyfix rename /media/tv/BreakingBad
+
+# Rename recursively across all subdirectories
+jellyfix rename --recursive /media/tv/BreakingBad
 ```
 
-### Rename files in a directory
+#### Supported patterns
+
+| Input filename              | Output filename                  |
+|-----------------------------|----------------------------------|
+| `Breaking.Bad.1x01.mkv`     | `Breaking.Bad.S01E01.mkv`        |
+| `Breaking.Bad.1X01.mkv`     | `Breaking.Bad.S01E01.mkv`        |
+| `Breaking.Bad.01x01.mkv`    | `Breaking.Bad.S01E01.mkv`        |
+| `Breaking.Bad.10x12.mkv`    | `Breaking.Bad.S10E12.mkv`        |
+| `Breaking.Bad.s01e01.mkv`   | `Breaking.Bad.S01E01.mkv`        |
+| `Breaking.Bad.S01E01.mkv`   | *(unchanged, already correct)*   |
+| `movie.mp4`                 | *(unchanged, no pattern match)*  |
+
+---
+
+### `jellyfix movies` — Movies (TMDb lookup)
+
+Renames movie files using [TMDb](https://www.themoviedb.org/) metadata. Parses the filename to extract a title and year, queries TMDb, and renames to the `Title (Year).ext` format expected by Jellyfin.
+
+#### Setup
+
+Register for a free TMDb API key at [themoviedb.org](https://www.themoviedb.org) → Settings → API, then export it in your shell:
 
 ```bash
-jellyfix /media/tv/BreakingBad
+export TMDB_API_KEY=your_api_key_here
 ```
 
-### Rename recursively across all subdirectories
+#### Usage
+
+```
+jellyfix movies [OPTIONS] DIRECTORY
+```
+
+| Option        | Short | Description                                          |
+|---------------|-------|------------------------------------------------------|
+| `--dry-run`   | `-n`  | Show what would be renamed, without applying changes |
+| `--recursive` | `-r`  | Recurse into subdirectories                          |
+| `--language`  | `-l`  | TMDb language code (default: `it-IT`)                |
+| `--auto`      |       | Always pick the first TMDb result without prompting  |
+| `--help`      |       | Show help and exit                                   |
+
+#### Examples
 
 ```bash
-jellyfix --recursive /media/tv/BreakingBad
+# Interactive mode: choose among TMDb results when ambiguous
+jellyfix movies /media/movies
+
+# Auto mode: always pick the first result
+jellyfix movies --auto /media/movies
+
+# Preview changes without renaming
+jellyfix movies --auto --dry-run /media/movies
+
+# Use English titles
+jellyfix movies --auto --language en-US /media/movies
 ```
 
-## Supported naming patterns
+#### How it works
 
-`jellyfix` recognises common episode numbering formats and converts them to the `SXXEYY` standard required by Jellyfin.
+| Input filename                              | TMDb result          | Output filename         |
+|---------------------------------------------|----------------------|-------------------------|
+| `Sully.2016.mp4`                            | Sully (2016)         | `Sully (2016).mp4`      |
+| `La.Grande.Scommessa.2015.mp4`              | La grande scommessa  | `La grande scommessa (2015).mp4` |
+| `Flight 2012 BDRip 1080p x265.mp4`          | Flight (2012)        | `Flight (2012).mp4`     |
+| `Se_mi_lasci_ti_cancello.mp4`               | search by title only | `Eternal Sunshine of the Spotless Mind (2004).mp4` |
 
-| Input filename              | Output filename             |
-|-----------------------------|-----------------------------|
-| `Breaking.Bad.1x01.mkv`     | `Breaking.Bad.S01E01.mkv`   |
-| `Breaking.Bad.1X01.mkv`     | `Breaking.Bad.S01E01.mkv`   |
-| `Breaking.Bad.01x01.mkv`    | `Breaking.Bad.S01E01.mkv`   |
-| `Breaking.Bad.10x12.mkv`    | `Breaking.Bad.S10E12.mkv`   |
-| `Breaking.Bad.s01e01.mkv`   | `Breaking.Bad.S01E01.mkv`   |
-| `Breaking.Bad.S01E01.mkv`   | *(unchanged, already correct)* |
-| `movie.mp4`                 | *(unchanged, no match)*     |
+When TMDb returns multiple candidates, `jellyfix movies` shows a numbered list and lets you pick. Use `--auto` to skip the prompt and always take the first result. Files with no TMDb match are skipped with a warning.
 
-Files that already use the correct `SXXEYY` format and files with no recognisable episode pattern are left untouched.
+---
+
+## Notes
+
+- Hidden files (`._*`, `.DS_Store`) are always skipped.
+- Files that already have the correct name are left untouched.
 
 ## License
 
