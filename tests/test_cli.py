@@ -113,7 +113,7 @@ def test_movies_no_api_key(tmp_path: Path) -> None:
     (tmp_path / "Sully.2016.mp4").touch()
     result = runner.invoke(app, ["movies", str(tmp_path)], env={"TMDB_API_KEY": ""})
     assert result.exit_code == 1
-    assert "TMDB_API_KEY" in result.output
+    assert "set-key" in result.output
 
 
 def test_movies_directory_not_found(tmp_path: Path) -> None:
@@ -225,6 +225,12 @@ def test_movies_skips_file_with_empty_title(tmp_path: Path) -> None:
     )
     assert result.exit_code == 0
     assert "Nothing to rename" in result.output
+
+
+def test_set_key(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["set-key", "mykey123"])
+    assert result.exit_code == 0
+    assert "saved" in result.output
 
 
 def test_movies_skips_hidden_files(tmp_path: Path, httpx_mock) -> None:

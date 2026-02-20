@@ -8,6 +8,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from jellyfix.config import _CONFIG_FILE, get_api_key, set_api_key
 from jellyfix.movies import parse_movie_filename
 from jellyfix.patterns import apply_renames, collect_renames
 from jellyfix.tmdb import search_movie
@@ -98,9 +99,12 @@ def movies(
         err_console.print(f"[red]Error:[/red] Not a directory: {directory}")
         raise typer.Exit(code=1)
 
-    api_key = os.environ.get("TMDB_API_KEY")
+    api_key = os.environ.get("TMDB_API_KEY") or get_api_key()
     if not api_key:
-        err_console.print("[red]Error:[/red] TMDB_API_KEY environment variable not set")
+        err_console.print(
+            "[red]Error:[/red] TMDb API key not found. "
+            "Set TMDB_API_KEY env var or run: jellyfix set-key YOUR_KEY"
+        )
         raise typer.Exit(code=1)
 
     glob_pattern = "**/*" if recursive else "*"
@@ -169,3 +173,12 @@ def movies(
 
     apply_renames(renames)
     console.print(f"\n[green]✓ Renamed {len(renames)} file(s).[/green]")
+
+
+@app.command("set-key")
+def set_key(
+    api_key: Annotated[str, typer.Argument(help="TMDb API key to store.")],
+) -> None:
+    """Save TMDb API key to ~/.config/jellyfix/config."""
+    set_api_key(api_key)
+    console.print(f"[green]✓ API key saved to {_CONFIG_FILE}[/green]")
