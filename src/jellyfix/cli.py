@@ -57,7 +57,10 @@ def rename(
     table.add_column("New name", style="green")
 
     for src, dst in renames:
-        table.add_row(src.name, dst.name)
+        table.add_row(
+            src.name.encode("utf-8", errors="replace").decode("utf-8"),
+            dst.name.encode("utf-8", errors="replace").decode("utf-8"),
+        )
 
     console.print(table)
 
