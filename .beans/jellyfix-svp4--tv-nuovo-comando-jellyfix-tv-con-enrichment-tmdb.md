@@ -1,11 +1,11 @@
 ---
 # jellyfix-svp4
 title: 'tv: nuovo comando jellyfix tv con enrichment TMDb'
-status: in-progress
+status: completed
 type: feature
 priority: normal
 created_at: 2026-02-20T10:39:56Z
-updated_at: 2026-02-20T18:20:57Z
+updated_at: 2026-02-20T18:26:17Z
 parent: jellyfix-3md4
 ---
 
@@ -43,11 +43,19 @@ Fallback senza API key → comportamento identico a `rename` (solo normalizzazio
 
 ## File da creare/modificare
 
-- [ ] `src/jellyfix/tmdb.py` — aggiungere `search_tv`, `get_episode`
-- [ ] `src/jellyfix/tv.py` — nuovo modulo con `parse_tv_filename`
-- [ ] `src/jellyfix/cli.py` — aggiungere comando `tv`
-- [ ] `tests/test_tv.py` — test per `parse_tv_filename`
-- [ ] `tests/test_tmdb.py` — test per `search_tv` e `get_episode` (con pytest-httpx)
-- [ ] `tests/test_cli.py` — nuovi test per comando `tv`
+- [x] `src/jellyfix/tmdb.py` — aggiungere `search_tv`, `get_episode`
+- [x] `src/jellyfix/tv.py` — nuovo modulo con `parse_tv_filename`
+- [x] `src/jellyfix/cli.py` — aggiungere comando `tv`
+- [x] `tests/test_tv.py` — test per `parse_tv_filename`
+- [x] `tests/test_tmdb.py` — test per `search_tv` e `get_episode` (con pytest-httpx)
+- [x] `tests/test_cli.py` — nuovi test per comando `tv`
 
 Codeberg issue: #10
+
+## Summary of Changes
+
+- `src/jellyfix/tv.py`: nuovo modulo con `parse_tv_filename`
+- `src/jellyfix/tmdb.py`: aggiunti `search_tv` e `get_episode`
+- `src/jellyfix/cli.py`: nuovo comando `tv` con fallback offline, selezione interattiva, cache show, opzione `--show`
+- `tests/test_tv.py`, `tests/test_tmdb.py`, `tests/test_cli.py`: 85 test, 100% coverage
+- `README.md`: documentazione completa del comando `tv`
