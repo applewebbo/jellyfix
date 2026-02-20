@@ -24,38 +24,41 @@ def media_dir(tmp_path: Path) -> Path:
     return tmp_path
 
 
+# ---------------------------------------------------------------------------
+# rename subcommand
+# ---------------------------------------------------------------------------
+
+
 def test_rename_dry_run(media_dir: Path) -> None:
-    result = runner.invoke(app, [str(media_dir), "--dry-run"])
+    result = runner.invoke(app, ["rename", str(media_dir), "--dry-run"])
     assert result.exit_code == 0
     assert "Show.S01E01.mkv" in result.output
     assert "Show.S01E02.mkv" in result.output
     assert "Dry run" in result.output
-    # Files must not be renamed
     assert (media_dir / "Show.1x01.mkv").exists()
     assert (media_dir / "Show.1x02.mkv").exists()
 
 
 def test_rename_applies(media_dir: Path) -> None:
-    result = runner.invoke(app, [str(media_dir)])
+    result = runner.invoke(app, ["rename", str(media_dir)])
     assert result.exit_code == 0
     assert (media_dir / "Show.S01E01.mkv").exists()
     assert (media_dir / "Show.S01E02.mkv").exists()
     assert not (media_dir / "Show.1x01.mkv").exists()
     assert not (media_dir / "Show.1x02.mkv").exists()
-    # Already correct and no-match files untouched
     assert (media_dir / "Show.S02E01.mkv").exists()
     assert (media_dir / "movie.mp4").exists()
 
 
 def test_rename_nothing_to_do(tmp_path: Path) -> None:
     (tmp_path / "Show.S01E01.mkv").touch()
-    result = runner.invoke(app, [str(tmp_path)])
+    result = runner.invoke(app, ["rename", str(tmp_path)])
     assert result.exit_code == 0
     assert "Nothing to rename" in result.output
 
 
 def test_rename_directory_not_found(tmp_path: Path) -> None:
-    result = runner.invoke(app, [str(tmp_path / "nonexistent")])
+    result = runner.invoke(app, ["rename", str(tmp_path / "nonexistent")])
     assert result.exit_code == 1
     assert "not found" in result.output
 
@@ -63,7 +66,7 @@ def test_rename_directory_not_found(tmp_path: Path) -> None:
 def test_rename_not_a_directory(tmp_path: Path) -> None:
     f = tmp_path / "file.mkv"
     f.touch()
-    result = runner.invoke(app, [str(f)])
+    result = runner.invoke(app, ["rename", str(f)])
     assert result.exit_code == 1
     assert "Not a directory" in result.output
 
@@ -73,9 +76,8 @@ def test_rename_skips_hidden_files(tmp_path: Path) -> None:
     (tmp_path / ".DS_Store").touch()
     (tmp_path / "Show.1x01.mkv").touch()
 
-    result = runner.invoke(app, [str(tmp_path)])
+    result = runner.invoke(app, ["rename", str(tmp_path)])
     assert result.exit_code == 0
-    # Only the real file is renamed, hidden files are untouched
     assert (tmp_path / "Show.S01E01.mkv").exists()
     assert (tmp_path / "._Show.1x01.mkv").exists()
     assert (tmp_path / ".DS_Store").exists()
@@ -87,7 +89,152 @@ def test_rename_recursive(tmp_path: Path) -> None:
     (subdir / "Show.1x01.mkv").touch()
     (tmp_path / "Show.1x02.mkv").touch()
 
-    result = runner.invoke(app, [str(tmp_path), "--recursive"])
+    result = runner.invoke(app, ["rename", str(tmp_path), "--recursive"])
     assert result.exit_code == 0
     assert (subdir / "Show.S01E01.mkv").exists()
     assert (tmp_path / "Show.S01E02.mkv").exists()
+
+
+# ---------------------------------------------------------------------------
+# movies subcommand
+# ---------------------------------------------------------------------------
+
+_TMDB_SINGLE = {"results": [{"title": "Sully", "release_date": "2016-09-08", "id": 1}]}
+_TMDB_MULTI = {
+    "results": [
+        {"title": "Flight", "release_date": "2012-11-02", "id": 2},
+        {"title": "Flight of the Phoenix", "release_date": "2004-12-17", "id": 3},
+    ]
+}
+_TMDB_EMPTY = {"results": []}
+
+
+def test_movies_no_api_key(tmp_path: Path) -> None:
+    (tmp_path / "Sully.2016.mp4").touch()
+    result = runner.invoke(app, ["movies", str(tmp_path)], env={"TMDB_API_KEY": ""})
+    assert result.exit_code == 1
+    assert "TMDB_API_KEY" in result.output
+
+
+def test_movies_directory_not_found(tmp_path: Path) -> None:
+    result = runner.invoke(
+        app, ["movies", str(tmp_path / "nonexistent")], env={"TMDB_API_KEY": "key"}
+    )
+    assert result.exit_code == 1
+    assert "not found" in result.output
+
+
+def test_movies_not_a_directory(tmp_path: Path) -> None:
+    f = tmp_path / "Sully.2016.mp4"
+    f.touch()
+    result = runner.invoke(app, ["movies", str(f)], env={"TMDB_API_KEY": "key"})
+    assert result.exit_code == 1
+    assert "Not a directory" in result.output
+
+
+def test_movies_single_result_auto(tmp_path: Path, httpx_mock) -> None:
+    (tmp_path / "Sully.2016.mp4").touch()
+    httpx_mock.add_response(json=_TMDB_SINGLE)
+
+    result = runner.invoke(
+        app, ["movies", str(tmp_path), "--auto"], env={"TMDB_API_KEY": "key"}
+    )
+    assert result.exit_code == 0
+    assert (tmp_path / "Sully (2016).mp4").exists()
+    assert not (tmp_path / "Sully.2016.mp4").exists()
+
+
+def test_movies_dry_run(tmp_path: Path, httpx_mock) -> None:
+    (tmp_path / "Sully.2016.mp4").touch()
+    httpx_mock.add_response(json=_TMDB_SINGLE)
+
+    result = runner.invoke(
+        app,
+        ["movies", str(tmp_path), "--auto", "--dry-run"],
+        env={"TMDB_API_KEY": "key"},
+    )
+    assert result.exit_code == 0
+    assert "Dry run" in result.output
+    assert (tmp_path / "Sully.2016.mp4").exists()
+
+
+def test_movies_no_results(tmp_path: Path, httpx_mock) -> None:
+    (tmp_path / "Sully.2016.mp4").touch()
+    httpx_mock.add_response(json=_TMDB_EMPTY)
+
+    result = runner.invoke(
+        app, ["movies", str(tmp_path), "--auto"], env={"TMDB_API_KEY": "key"}
+    )
+    assert result.exit_code == 0
+    assert "No results" in result.output
+    assert "Nothing to rename" in result.output
+
+
+def test_movies_nothing_to_rename_already_correct(tmp_path: Path, httpx_mock) -> None:
+    # File already has the correct name
+    (tmp_path / "Sully (2016).mp4").touch()
+    httpx_mock.add_response(json=_TMDB_SINGLE)
+
+    result = runner.invoke(
+        app, ["movies", str(tmp_path), "--auto"], env={"TMDB_API_KEY": "key"}
+    )
+    assert result.exit_code == 0
+    assert "Nothing to rename" in result.output
+
+
+def test_movies_interactive_choose_first(tmp_path: Path, httpx_mock) -> None:
+    (tmp_path / "Flight.2012.mp4").touch()
+    httpx_mock.add_response(json=_TMDB_MULTI)
+
+    result = runner.invoke(
+        app, ["movies", str(tmp_path)], env={"TMDB_API_KEY": "key"}, input="1\n"
+    )
+    assert result.exit_code == 0
+    assert (tmp_path / "Flight (2012).mp4").exists()
+
+
+def test_movies_interactive_skip(tmp_path: Path, httpx_mock) -> None:
+    (tmp_path / "Flight.2012.mp4").touch()
+    httpx_mock.add_response(json=_TMDB_MULTI)
+
+    result = runner.invoke(
+        app, ["movies", str(tmp_path)], env={"TMDB_API_KEY": "key"}, input="0\n"
+    )
+    assert result.exit_code == 0
+    assert "Nothing to rename" in result.output
+    assert (tmp_path / "Flight.2012.mp4").exists()
+
+
+def test_movies_tmdb_error(tmp_path: Path, httpx_mock) -> None:
+    (tmp_path / "Sully.2016.mp4").touch()
+    httpx_mock.add_response(status_code=500)
+
+    result = runner.invoke(
+        app, ["movies", str(tmp_path), "--auto"], env={"TMDB_API_KEY": "key"}
+    )
+    assert result.exit_code == 0
+    assert "Warning" in result.output
+    assert "Nothing to rename" in result.output
+
+
+def test_movies_skips_file_with_empty_title(tmp_path: Path) -> None:
+    # A filename where parsing yields an empty title (only a year, no title text)
+    (tmp_path / "2016.mp4").touch()
+    result = runner.invoke(
+        app, ["movies", str(tmp_path), "--auto"], env={"TMDB_API_KEY": "key"}
+    )
+    assert result.exit_code == 0
+    assert "Nothing to rename" in result.output
+
+
+def test_movies_skips_hidden_files(tmp_path: Path, httpx_mock) -> None:
+    (tmp_path / "._Sully.2016.mp4").touch()
+    (tmp_path / "Sully.2016.mp4").touch()
+    httpx_mock.add_response(json=_TMDB_SINGLE)
+
+    result = runner.invoke(
+        app, ["movies", str(tmp_path), "--auto"], env={"TMDB_API_KEY": "key"}
+    )
+    assert result.exit_code == 0
+    assert (tmp_path / "Sully (2016).mp4").exists()
+    assert (tmp_path / "._Sully.2016.mp4").exists()

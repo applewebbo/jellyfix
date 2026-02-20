@@ -1,5 +1,6 @@
 """jellyfix CLI - Rename media files for Jellyfin compatibility."""
 
+import os
 from pathlib import Path
 from typing import Annotated
 
@@ -7,7 +8,9 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from jellyfix.movies import parse_movie_filename
 from jellyfix.patterns import apply_renames, collect_renames
+from jellyfix.tmdb import search_movie
 
 app = typer.Typer(
     name="jellyfix",
@@ -37,7 +40,7 @@ def rename(
     dry_run: DryRunOpt = False,
     recursive: RecursiveOpt = False,
 ) -> None:
-    """Rename media files to match Jellyfin naming conventions."""
+    """Rename TV episode files to match Jellyfin naming conventions."""
     if not directory.exists():
         err_console.print(f"[red]Error:[/red] Directory not found: {directory}")
         raise typer.Exit(code=1)
@@ -53,6 +56,102 @@ def rename(
         return
 
     table = Table(title="Files to rename")
+    table.add_column("Original", style="yellow")
+    table.add_column("New name", style="green")
+
+    for src, dst in renames:
+        table.add_row(
+            src.name.encode("utf-8", errors="replace").decode("utf-8"),
+            dst.name.encode("utf-8", errors="replace").decode("utf-8"),
+        )
+
+    console.print(table)
+
+    if dry_run:
+        console.print(f"\n[dim]Dry run: {len(renames)} file(s) would be renamed.[/dim]")
+        return
+
+    apply_renames(renames)
+    console.print(f"\n[green]✓ Renamed {len(renames)} file(s).[/green]")
+
+
+@app.command()
+def movies(
+    directory: DirectoryArg,
+    dry_run: DryRunOpt = False,
+    recursive: RecursiveOpt = False,
+    language: Annotated[
+        str,
+        typer.Option("--language", "-l", help="TMDb language code (e.g. it-IT, en-US)"),
+    ] = "it-IT",
+    auto: Annotated[
+        bool,
+        typer.Option("--auto", help="Auto-select first TMDb result, skip prompts"),
+    ] = False,
+) -> None:
+    """Rename movie files using TMDb metadata."""
+    if not directory.exists():
+        err_console.print(f"[red]Error:[/red] Directory not found: {directory}")
+        raise typer.Exit(code=1)
+
+    if not directory.is_dir():
+        err_console.print(f"[red]Error:[/red] Not a directory: {directory}")
+        raise typer.Exit(code=1)
+
+    api_key = os.environ.get("TMDB_API_KEY")
+    if not api_key:
+        err_console.print("[red]Error:[/red] TMDB_API_KEY environment variable not set")
+        raise typer.Exit(code=1)
+
+    glob_pattern = "**/*" if recursive else "*"
+    files = [
+        f
+        for f in sorted(directory.glob(glob_pattern))
+        if f.is_file() and not f.name.startswith(".")
+    ]
+
+    renames: list[tuple[Path, Path]] = []
+
+    for file_path in files:
+        title, year = parse_movie_filename(file_path.name)
+        if not title:
+            continue
+
+        try:
+            results = search_movie(title, api_key, year=year, language=language)
+        except Exception as e:
+            err_console.print(
+                f"[yellow]Warning:[/yellow] TMDb error for {file_path.name}: {e}"
+            )
+            continue
+
+        if not results:
+            err_console.print(f"[yellow]No results:[/yellow] {file_path.name}")
+            continue
+
+        if len(results) == 1 or auto:
+            chosen = results[0]
+        else:
+            console.print(f"\n[bold]{file_path.name}[/bold]")
+            for i, r in enumerate(results[:5], 1):
+                console.print(f"  {i}. {r['title']} ({r['year']})")
+            raw = typer.prompt("Choose (1-5, 0 to skip)", default="1")
+            idx = int(raw)
+            if idx == 0:
+                continue
+            chosen = results[idx - 1]
+
+        new_name = f"{chosen['title']} ({chosen['year']}){file_path.suffix}"
+        new_path = file_path.parent / new_name
+
+        if new_path != file_path:
+            renames.append((file_path, new_path))
+
+    if not renames:
+        console.print("[green]Nothing to rename.[/green]")
+        return
+
+    table = Table(title="Movies to rename")
     table.add_column("Original", style="yellow")
     table.add_column("New name", style="green")
 
