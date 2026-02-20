@@ -12,11 +12,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 # Run tests (always use this form)
 just ftest
 
-# Lint (run BEFORE git add)
+# Lint + prek hooks (run BEFORE git add, auto-fixes in place)
 just lint
 
-# Auto-fix lint issues
-just fix
+# Lint + auto-stage changes (run before commit)
+just lint-stage
 
 # Codeberg issue management
 bin/codeberg list
