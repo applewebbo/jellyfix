@@ -1,11 +1,11 @@
 ---
 # jellyfix-l0he
 title: 'movies: fallback offline quando manca API key'
-status: in-progress
+status: completed
 type: feature
 priority: normal
 created_at: 2026-02-20T10:39:39Z
-updated_at: 2026-02-20T17:58:23Z
+updated_at: 2026-02-20T18:03:33Z
 parent: jellyfix-3md4
 ---
 
@@ -44,8 +44,14 @@ if offline:
 
 ### `tests/test_cli.py`
 
-- [ ] Aggiornare `test_movies_no_api_key`: ora non deve uscire con errore ma rinominare (offline mode)
-- [ ] Aggiungere `test_movies_offline_with_year`
-- [ ] Aggiungere `test_movies_offline_without_year`
+- [x] Aggiornare `test_movies_no_api_key`: ora non deve uscire con errore ma rinominare (offline mode)
+- [x] Aggiungere `test_movies_offline_with_year`
+- [x] Aggiungere `test_movies_offline_without_year`
 
 Codeberg issue: #8
+
+## Summary of Changes
+
+- : sostituito l'uscita con errore con flag `offline`; aggiunto branch nel loop prima della chiamata TMDb
+- : aggiornato `test_movies_no_api_key` + aggiunti `test_movies_offline_with_year` e `test_movies_offline_without_year`
+- `README.md`: aggiunta sezione Offline mode con tabella esempi
