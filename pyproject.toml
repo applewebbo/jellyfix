@@ -1,0 +1,39 @@
+[project]
+name = "jellyfix"
+version = "0.1.0"
+description = "CLI tool to rename and reorganize media files for Jellyfin compatibility"
+readme = "README.md"
+authors = [
+    { name = "applewebbo", email = "e.bonardi@me.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "rich>=14.3.3",
+    "typer>=0.24.0",
+]
+
+[project.scripts]
+jellyfix = "jellyfix.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.10.4,<0.11.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "pytest-cov>=7.0.0",
+    "ruff>=0.15.2",
+]
+
+[tool.pytest.ini_options]
+addopts = "--cov=jellyfix --cov-report=term-missing --cov-fail-under=100"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = []
