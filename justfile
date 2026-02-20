@@ -145,6 +145,18 @@ issue-create title body="":
       -d "{\"title\": \"{{title}}\", \"body\": \"{{body}}\"}" | \
       jq -r '"✓ Issue created: #\(.number) - \(.title)\nURL: \(.html_url)"'
 
+# Close an issue
+[group: 'codeberg']
+issue-close number:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    TOKEN=$(grep "^CODEBERG_API_TOKEN=" .env | cut -d'=' -f2 | tr -d '"' | tr -d "'")
+    curl -s -X PATCH "https://codeberg.org/api/v1/repos/webbografico/jellyfix/issues/{{number}}" \
+      -H "Authorization: token ${TOKEN}" \
+      -H "Content-Type: application/json" \
+      -d '{"state": "closed"}' | \
+      jq -r '"✓ Issue #\(.number) closed"'
+
 # Delete a release (use with caution!)
 [group: 'codeberg']
 release-delete tag:
