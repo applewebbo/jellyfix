@@ -3,6 +3,7 @@ name = "jellyfix"
 version = "0.1.0"
 description = "CLI tool to rename and reorganize media files for Jellyfin compatibility"
 readme = "README.md"
+license = { text = "MIT" }
 authors = [
     { name = "applewebbo", email = "e.bonardi@me.com" }
 ]

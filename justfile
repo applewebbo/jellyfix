@@ -133,6 +133,18 @@ release-create tag previous_tag="" draft="false" prerelease="false":
         \"prerelease\": {{prerelease}}
       }" | jq -r '"\n✓ Release created successfully!\nURL: \(.html_url)\n"'
 
+# Create a new issue
+[group: 'codeberg']
+issue-create title body="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    TOKEN=$(grep "^CODEBERG_API_TOKEN=" .env | cut -d'=' -f2 | tr -d '"' | tr -d "'")
+    curl -s -X POST "https://codeberg.org/api/v1/repos/webbografico/jellyfix/issues" \
+      -H "Authorization: token ${TOKEN}" \
+      -H "Content-Type: application/json" \
+      -d "{\"title\": \"{{title}}\", \"body\": \"{{body}}\"}" | \
+      jq -r '"✓ Issue created: #\(.number) - \(.title)\nURL: \(.html_url)"'
+
 # Delete a release (use with caution!)
 [group: 'codeberg']
 release-delete tag:
