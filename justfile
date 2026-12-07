@@ -39,33 +39,21 @@ _pre-commit *args:
     uvx prek {{ args }}
 
 # ============================================================================
-# Codeberg Releases
+# GitHub Issues & Releases
 # ============================================================================
 
 # List all releases
-[group: 'codeberg']
+[group: 'github']
 release-list:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    TOKEN=$(grep "^CODEBERG_API_TOKEN=" .env | cut -d'=' -f2 | tr -d '"' | tr -d "'")
-    echo -e "TAG\tNAME\tPUBLISHED\tDRAFT"
-    curl -s "https://codeberg.org/api/v1/repos/webbografico/jellyfix/releases" \
-      -H "Authorization: token ${TOKEN}" | \
-      jq -r '.[] | "\(.tag_name)\t\(.name)\t\(.published_at)\t\(.draft)"' | \
-      column -t -s $'\t'
+    gh release list -R applewebbo/jellyfix
 
 # Show release details
-[group: 'codeberg']
+[group: 'github']
 release-show tag:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    TOKEN=$(grep "^CODEBERG_API_TOKEN=" .env | cut -d'=' -f2 | tr -d '"' | tr -d "'")
-    curl -s "https://codeberg.org/api/v1/repos/webbografico/jellyfix/releases/tags/{{tag}}" \
-      -H "Authorization: token ${TOKEN}" | \
-      jq -r '"\nTag: \(.tag_name)\nName: \(.name)\nPublished: \(.published_at)\nDraft: \(.draft)\nPrerelease: \(.prerelease)\n\nURL: \(.html_url)\n\nBody:\n\(.body)\n"'
+    gh release view "{{tag}}" -R applewebbo/jellyfix
 
 # Create a new release (auto-creates tag, pushes it, and generates notes from commits)
-[group: 'codeberg']
+[group: 'github']
 release-create tag previous_tag="" draft="false" prerelease="false":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -86,9 +74,6 @@ release-create tag previous_tag="" draft="false" prerelease="false":
     else
         echo "✓ Tag {{tag}} pushed to origin"
     fi
-
-    # Get token
-    TOKEN=$(grep "^CODEBERG_API_TOKEN=" .env | cut -d'=' -f2 | tr -d '"' | tr -d "'")
 
     # Determine previous tag if not provided
     if [ "{{previous_tag}}" = "" ]; then
@@ -132,52 +117,30 @@ release-create tag previous_tag="" draft="false" prerelease="false":
         BODY+="### 📖 Documentation\n$DOCS\n\n"
     fi
 
-    BODY+="### 📖 Full Changelog\nhttps://codeberg.org/webbografico/jellyfix/compare/${PREV_TAG}...{{tag}}"
+    BODY+="### 📖 Full Changelog\nhttps://github.com/applewebbo/jellyfix/compare/${PREV_TAG}...{{tag}}"
 
-    # Create release via API
-    echo "🚀 Creating release on Codeberg..."
-    curl -X POST "https://codeberg.org/api/v1/repos/webbografico/jellyfix/releases" \
-      -H "Authorization: token ${TOKEN}" \
-      -H "Content-Type: application/json" \
-      -d "{
-        \"tag_name\": \"{{tag}}\",
-        \"name\": \"Release {{tag}}\",
-        \"body\": \"${BODY}\",
-        \"draft\": {{draft}},
-        \"prerelease\": {{prerelease}}
-      }" | jq -r '"\n✓ Release created successfully!\nURL: \(.html_url)\n"'
+    FLAGS=()
+    if [ "{{draft}}" = "true" ]; then FLAGS+=(--draft); fi
+    if [ "{{prerelease}}" = "true" ]; then FLAGS+=(--prerelease); fi
+
+    echo "🚀 Creating release on GitHub..."
+    printf "%b" "$BODY" | gh release create "{{tag}}" \
+        -R applewebbo/jellyfix \
+        --title "Release {{tag}}" \
+        --notes-file - \
+        "${FLAGS[@]}"
 
 # Create a new issue
-[group: 'codeberg']
+[group: 'github']
 issue-create title body="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    TOKEN=$(grep "^CODEBERG_API_TOKEN=" .env | cut -d'=' -f2 | tr -d '"' | tr -d "'")
-    curl -s -X POST "https://codeberg.org/api/v1/repos/webbografico/jellyfix/issues" \
-      -H "Authorization: token ${TOKEN}" \
-      -H "Content-Type: application/json" \
-      -d "{\"title\": \"{{title}}\", \"body\": \"{{body}}\"}" | \
-      jq -r '"✓ Issue created: #\(.number) - \(.title)\nURL: \(.html_url)"'
+    gh issue create -R applewebbo/jellyfix --title "{{title}}" --body "{{body}}"
 
 # Close an issue
-[group: 'codeberg']
+[group: 'github']
 issue-close number:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    TOKEN=$(grep "^CODEBERG_API_TOKEN=" .env | cut -d'=' -f2 | tr -d '"' | tr -d "'")
-    curl -s -X PATCH "https://codeberg.org/api/v1/repos/webbografico/jellyfix/issues/{{number}}" \
-      -H "Authorization: token ${TOKEN}" \
-      -H "Content-Type: application/json" \
-      -d '{"state": "closed"}' | \
-      jq -r '"✓ Issue #\(.number) closed"'
+    gh issue close "{{number}}" -R applewebbo/jellyfix
 
 # Delete a release (use with caution!)
-[group: 'codeberg']
+[group: 'github']
 release-delete tag:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    TOKEN=$(grep "^CODEBERG_API_TOKEN=" .env | cut -d'=' -f2 | tr -d '"' | tr -d "'")
-    echo "⚠️  Deleting release {{tag}}..."
-    curl -X DELETE "https://codeberg.org/api/v1/repos/webbografico/jellyfix/releases/tags/{{tag}}" \
-      -H "Authorization: token ${TOKEN}"
-    echo "✓ Release {{tag}} deleted"
+    gh release delete "{{tag}}" -R applewebbo/jellyfix --yes

@@ -18,14 +18,12 @@ just lint
 # Lint + auto-stage changes (run before commit)
 just lint-stage
 
-# Codeberg issue management
-bin/codeberg list
-bin/codeberg create "Title" "Body"
-bin/codeberg check <number> "step text"
-bin/codeberg close <number>
-bin/codeberg label <number> <label>
+# GitHub issue management
+gh issue list
+gh issue create --title "Title" --body "Body"
+gh issue close <number>
 
-# Codeberg releases
+# GitHub releases
 just release-create <tag> <previous_tag>
 just release-list
 ```
@@ -72,15 +70,14 @@ prek is configured (`.pre-commit-config.yaml`) with: `trailing-whitespace`, `end
 
 ## Issue & Release Workflow
 
-- **Issue tracker:** Codeberg (`bin/codeberg` script, requires `CODEBERG_API_TOKEN` in `.env`)
+- **Issue tracker:** GitHub (`gh` CLI)
 - **Task tracking:** `beans` CLI (config in `.beans.yml`, files in `.beans/`, archived in `.beans/archive/`)
-- Before starting work: create a Codeberg issue with `bin/codeberg create`, link it in the bean
+- Before starting work: create a GitHub issue with `gh issue create`, link it in the bean
 - Close issues automatically by including `fix #N` in the feature commit message (not via empty commits)
-- **Releases:** `just release-create <tag> <previous_tag>` — creates git tag, pushes, and publishes to Codeberg via API
+- **Releases:** `just release-create <tag> <previous_tag>` — creates git tag, pushes, and publishes to GitHub via `gh`
 - Never commit `.env`; add new env vars to `env.example` only
 
 ## Environment
 
 Required in `.env` (see `env.example`):
-- `CODEBERG_API_TOKEN` — for `bin/codeberg` and `just release-*` commands
 - `TMDB_API_KEY` — alternative to `jellyfix set-key` for development
