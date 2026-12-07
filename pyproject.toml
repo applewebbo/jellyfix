@@ -12,7 +12,7 @@ dev = [
 
 [project]
 authors = [
-  {name = "applewebbo", email = "e.bonardi@me.com"}
+  { name = "applewebbo", email = "e.bonardi@me.com" }
 ]
 dependencies = [
   "httpx>=0.28.1",
@@ -20,7 +20,7 @@ dependencies = [
   "typer>=0.24.0"
 ]
 description = "CLI tool to rename and reorganize media files for Jellyfin compatibility"
-license = {text = "MIT"}
+license = { text = "MIT" }
 name = "jellyfix"
 readme = "README.md"
 requires-python = ">=3.14"

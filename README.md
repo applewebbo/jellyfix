@@ -12,7 +12,7 @@ Jellyfin relies on specific naming conventions to identify TV episodes and movie
 ## Installation
 
 ```bash
-uv tool install git+https://codeberg.org/webbografico/jellyfix
+uv tool install git+https://github.com/applewebbo/jellyfix
 ```
 
 After installation the `jellyfix` command is available globally.
